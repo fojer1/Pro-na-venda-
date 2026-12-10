@@ -1,0 +1,158 @@
+{
+  "entities": {
+    "StudentPrivateProfile": {
+      "title": "StudentPrivateProfile",
+      "description": "Dados pessoais privados do aluno autenticado no PRO NA VENDA.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Identificador único do utilizador autenticado (Firebase Auth UID).",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Nome completo do aluno.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Endereço de e-mail verificado da conta.",
+          "minLength": 3,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "countryIso": {
+          "type": "string",
+          "description": "Código ISO de 2 letras do país de residência.",
+          "minLength": 2,
+          "maxLength": 4
+        },
+        "countryName": {
+          "type": "string",
+          "description": "Nome do país de residência.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "dialCode": {
+          "type": "string",
+          "description": "Indicativo telefónico internacional.",
+          "minLength": 1,
+          "maxLength": 8
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Número de telefone de contacto (opcional para acesso via Google).",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo temporal do servidor aquando da criação do perfil."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo temporal do servidor aquando da última atualização."
+        }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "email",
+        "countryIso",
+        "countryName",
+        "dialCode",
+        "phoneNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AcademyProgressDoc": {
+      "title": "AcademyProgressDoc",
+      "description": "Progresso individual do aluno nos 4 pilares e 40 módulos da Academia PRO NA VENDA.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Identificador único do utilizador proprietário deste progresso.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "completedLessonIds": {
+          "type": "array",
+          "description": "Lista limitada (máx. 40) dos identificadores das aulas concluídas."
+        },
+        "exerciseResponses": {
+          "type": "object",
+          "description": "Mapa de respostas aos exercícios práticos indexado pelo ID da aula."
+        },
+        "quizAttempts": {
+          "type": "object",
+          "description": "Mapa de resultados dos testes de aprendizagem indexado pelo ID da aula."
+        },
+        "totalScore": {
+          "type": "integer",
+          "description": "Pontuação total acumulada nos testes da academia."
+        },
+        "lastOpenedPillarId": {
+          "type": "string",
+          "description": "Identificador do último pilar aberto pelo aluno.",
+          "enum": ["", "pilar-1", "pilar-2", "pilar-3", "pilar-4"],
+          "maxLength": 24
+        },
+        "lastOpenedLessonId": {
+          "type": "string",
+          "description": "Identificador da última aula aberta para retoma automática.",
+          "maxLength": 40
+        },
+        "history": {
+          "type": "array",
+          "description": "Histórico recente de aprendizagem (máx. 50 registos)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo temporal do servidor aquando da criação do registo."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo temporal do servidor aquando da última atualização."
+        }
+      },
+      "required": [
+        "uid",
+        "completedLessonIds",
+        "exerciseResponses",
+        "quizAttempts",
+        "totalScore",
+        "lastOpenedPillarId",
+        "lastOpenedLessonId",
+        "history",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/info": {
+      "schema": {
+        "$ref": "#/entities/StudentPrivateProfile"
+      },
+      "description": "Armazena dados pessoais privados (PII) isolados por utilizador autenticado."
+    },
+    "/academyProgress/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AcademyProgressDoc"
+      },
+      "description": "Armazena aulas concluídas, exercícios, testes, pontuação e histórico da Academia PRO NA VENDA por aluno."
+    }
+  }
+}

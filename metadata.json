@@ -1,0 +1,6 @@
+{
+  "name": "PRO NA VENDA",
+  "description": "Aplicação profissional de formação em vendas com metodologia prática e área preparada para inteligência artificial (PRO AI).",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,187 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function isValidStudentPrivateProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'fullName',
+          'email',
+          'countryIso',
+          'countryName',
+          'dialCode',
+          'phoneNumber',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'fullName',
+          'email',
+          'countryIso',
+          'countryName',
+          'dialCode',
+          'phoneNumber',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.fullName is string
+        && data.fullName.size() >= 2
+        && data.fullName.size() <= 120
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.countryIso is string
+        && data.countryIso.size() >= 2
+        && data.countryIso.size() <= 4
+        && data.countryName is string
+        && data.countryName.size() >= 2
+        && data.countryName.size() <= 80
+        && data.dialCode is string
+        && data.dialCode.size() >= 1
+        && data.dialCode.size() <= 8
+        && data.phoneNumber is string
+        && data.phoneNumber.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAcademyProgress(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'completedLessonIds',
+          'exerciseResponses',
+          'quizAttempts',
+          'totalScore',
+          'lastOpenedPillarId',
+          'lastOpenedLessonId',
+          'history',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'completedLessonIds',
+          'exerciseResponses',
+          'quizAttempts',
+          'totalScore',
+          'lastOpenedPillarId',
+          'lastOpenedLessonId',
+          'history',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.completedLessonIds is list
+        && data.completedLessonIds.size() <= 40
+        && (data.completedLessonIds.size() == 0 || (data.completedLessonIds[0] is string && data.completedLessonIds[0].size() <= 40))
+        && data.exerciseResponses is map
+        && data.exerciseResponses.size() <= 40
+        && data.quizAttempts is map
+        && data.quizAttempts.size() <= 40
+        && data.totalScore is int
+        && data.totalScore >= 0
+        && data.totalScore <= 2000
+        && data.lastOpenedPillarId is string
+        && data.lastOpenedPillarId.size() <= 24
+        && data.lastOpenedPillarId in ['', 'pilar-1', 'pilar-2', 'pilar-3', 'pilar-4']
+        && data.lastOpenedLessonId is string
+        && data.lastOpenedLessonId.size() <= 40
+        && data.history is list
+        && data.history.size() <= 50
+        && (data.history.size() == 0 || data.history[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/private/info {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidStudentPrivateProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidStudentPrivateProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName',
+            'countryIso',
+            'countryName',
+            'dialCode',
+            'phoneNumber',
+            'updatedAt'
+          ])
+        );
+      allow delete: if false;
+    }
+
+    match /academyProgress/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidAcademyProgress(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidAcademyProgress(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'completedLessonIds',
+            'exerciseResponses',
+            'quizAttempts',
+            'totalScore',
+            'lastOpenedPillarId',
+            'lastOpenedLessonId',
+            'history',
+            'updatedAt'
+          ])
+        );
+      allow delete: if false;
+    }
+  }
+}
