@@ -1,16 +1,47 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
+import {
+  doc,
+  getDocFromServer,
+  getFirestore,
+  type Firestore,
+} from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
+let app: FirebaseApp | null = null;
+let dbInstance: Firestore | null = null;
+let authInstance: Auth | null = null;
+let googleProviderInstance: GoogleAuthProvider | null = null;
+let initErrorMessage: string | null = null;
 
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({
-  prompt: 'select_account',
-});
+try {
+  if (!firebaseConfig?.apiKey || !firebaseConfig?.projectId) {
+    throw new Error('Configuração do Firebase incompleta.');
+  }
+  app = initializeApp(firebaseConfig);
+  dbInstance = firebaseConfig.firestoreDatabaseId
+    ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
+    : getFirestore(app);
+  authInstance = getAuth(app);
+  googleProviderInstance = new GoogleAuthProvider();
+  googleProviderInstance.setCustomParameters({
+    prompt: 'select_account',
+  });
+} catch (error) {
+  initErrorMessage =
+    error instanceof Error
+      ? `Não foi possível inicializar o Firebase neste navegador: ${error.message}`
+      : 'Não foi possível inicializar o Firebase neste navegador.';
+  console.error('Erro ao inicializar Firebase:', error);
+}
+
+export const db = dbInstance;
+export const auth = authInstance;
+export const googleProvider = googleProviderInstance;
+export const firebaseInitError = initErrorMessage;
+export const isFirebaseReady = Boolean(
+  dbInstance && authInstance && googleProviderInstance && !initErrorMessage
+);
 
 export enum OperationType {
   CREATE = 'create',
@@ -43,16 +74,17 @@ export function handleFirestoreError(
   operationType: OperationType,
   path: string | null
 ): never {
+  const currentUser = authInstance?.currentUser ?? null;
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
+      userId: currentUser?.uid,
+      email: currentUser?.email,
+      emailVerified: currentUser?.emailVerified,
+      isAnonymous: currentUser?.isAnonymous,
+      tenantId: currentUser?.tenantId,
       providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
+        currentUser?.providerData?.map((provider) => ({
           providerId: provider.providerId,
           email: provider.email,
         })) || [],
@@ -65,8 +97,9 @@ export function handleFirestoreError(
 }
 
 async function testConnection() {
+  if (!dbInstance) return;
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    await getDocFromServer(doc(dbInstance, 'test', 'connection'));
   } catch (error) {
     if (
       error instanceof Error &&
@@ -77,4 +110,6 @@ async function testConnection() {
   }
 }
 
-void testConnection();
+if (dbInstance) {
+  void testConnection();
+}

@@ -157,11 +157,15 @@ export function LessonPlayerView({
       setAudioLoading(false);
       setAudioPlaying(false);
 
-      const isQuotaError =
+      const canFallbackToBrowserVoice =
         err instanceof ProAiApiError &&
-        (err.status === 429 || err.code === 'QUOTA_EXCEEDED');
+        (err.status === 429 ||
+          err.status === 503 ||
+          err.code === 'QUOTA_EXCEEDED' ||
+          err.code === 'TTS_UNAVAILABLE' ||
+          err.code === 'API_KEY_NOT_CONFIGURED');
 
-      if (isQuotaError && isBrowserSpeechSynthesisSupported()) {
+      if (canFallbackToBrowserVoice && isBrowserSpeechSynthesisSupported()) {
         setAudioNotice(
           `${err.message} A reproduzir esta aula com a voz local do navegador para não interromper o seu estudo.`
         );

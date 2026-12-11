@@ -27,7 +27,9 @@ import {
   useRef,
   useState,
 } from 'react';
+import proAiEmblemImg from '../assets/images/pro_ai_emblem_1796675019903.jpg';
 import {
+  API_KEY_MISSING_MESSAGE,
   buildProAiCapabilities,
   fetchProAiBackendStatus,
   messagesToHistoryTurns,
@@ -40,7 +42,10 @@ import {
 import {
   ActiveAudioPlayback,
   AudioDictationRecorder,
+  formatMicrophoneErrorMessage,
+  isAudioDictationSupported,
   isBrowserSpeechSynthesisSupported,
+  isLiveVoiceSupported,
   LiveVoiceClient,
   LiveVoiceState,
   playWavBase64,
@@ -117,7 +122,9 @@ export function ProAiView() {
     return initial[0].id;
   });
   const [communicationMode, setCommunicationMode] =
-    useState<CommunicationMode>('voice');
+    useState<CommunicationMode>(() =>
+      isLiveVoiceSupported() ? 'voice' : 'text'
+    );
   const [autoSpeakResponses, setAutoSpeakResponses] = useState(false);
   const [inputText, setInputText] = useState('');
   const [historySearch, setHistorySearch] = useState('');
@@ -167,10 +174,17 @@ export function ProAiView() {
     let active = true;
     fetchProAiBackendStatus()
       .then((status) => {
-        if (active) setBackendStatus(status);
+        if (!active) return;
+        setBackendStatus(status);
+        if (!status.services.liveVoice && !liveClientRef.current) {
+          setCommunicationMode('text');
+        }
       })
       .catch(() => {
-        if (active) setBackendStatus(null);
+        if (active) {
+          setBackendStatus(null);
+          setCommunicationMode('text');
+        }
       });
     return () => {
       active = false;
@@ -281,11 +295,15 @@ export function ProAiView() {
         setLoadingAudioMsgId(null);
         setPlayingAudioMsgId(null);
 
-        const isQuotaError =
+        const canFallbackToBrowserVoice =
           err instanceof ProAiApiError &&
-          (err.status === 429 || err.code === 'QUOTA_EXCEEDED');
+          (err.status === 429 ||
+            err.status === 503 ||
+            err.code === 'QUOTA_EXCEEDED' ||
+            err.code === 'TTS_UNAVAILABLE' ||
+            err.code === 'API_KEY_NOT_CONFIGURED');
 
-        if (isQuotaError) {
+        if (canFallbackToBrowserVoice) {
           setAutoSpeakResponses(false);
           if (manualTrigger && isBrowserSpeechSynthesisSupported()) {
             setErrorBanner(
@@ -424,6 +442,28 @@ export function ProAiView() {
       },
     });
 
+    if (!isLiveVoiceSupported()) {
+      setCommunicationMode('text');
+      setErrorBanner(formatMicrophoneErrorMessage(null));
+      return;
+    }
+
+    if (backendStatus && !backendStatus.configured) {
+      setCommunicationMode('text');
+      setErrorBanner(
+        `${API_KEY_MISSING_MESSAGE} O modo de texto continua disponível para navegar.`
+      );
+      return;
+    }
+
+    if (backendStatus && !backendStatus.services.liveVoice) {
+      setCommunicationMode('text');
+      setErrorBanner(
+        'A conversa por voz em tempo real requer o servidor ativo (Cloud Run). Pode continuar a conversar normalmente em modo de texto.'
+      );
+      return;
+    }
+
     liveClientRef.current = client;
 
     try {
@@ -431,14 +471,16 @@ export function ProAiView() {
     } catch (err) {
       liveClientRef.current = null;
       setLiveState('idle');
+      setCommunicationMode('text');
       setErrorBanner(
         err instanceof Error
-          ? err.message
-          : 'Não foi possível iniciar a conversa por voz.'
+          ? `${err.message} O modo de texto continua ativo abaixo.`
+          : 'Não foi possível iniciar a conversa por voz. O modo de texto continua ativo abaixo.'
       );
     }
   }, [
     appendMessageToSession,
+    backendStatus,
     commitLiveTurnBuffers,
     stopActiveAudio,
     stopLiveConversation,
@@ -451,6 +493,25 @@ export function ProAiView() {
   };
 
   const handleModeSwitch = async (nextMode: CommunicationMode) => {
+    if (nextMode === 'voice') {
+      if (!isLiveVoiceSupported()) {
+        setCommunicationMode('text');
+        setErrorBanner(formatMicrophoneErrorMessage(null));
+        return;
+      }
+      if (backendStatus && !backendStatus.configured) {
+        setCommunicationMode('text');
+        setErrorBanner(API_KEY_MISSING_MESSAGE);
+        return;
+      }
+      if (backendStatus && !backendStatus.services.liveVoice) {
+        setCommunicationMode('text');
+        setErrorBanner(
+          'A conversa por voz em tempo real não está disponível em hospedagem estática. Continue a usar o modo de texto normalmente.'
+        );
+        return;
+      }
+    }
     if (nextMode === 'text' && liveClientRef.current) {
       await stopLiveConversation();
     }
@@ -621,6 +682,13 @@ export function ProAiView() {
       return;
     }
 
+    if (!isAudioDictationSupported()) {
+      setErrorBanner(
+        'O ditado por microfone não é suportado ou foi bloqueado neste navegador. Pode escrever normalmente no campo de texto.'
+      );
+      return;
+    }
+
     const recorder = new AudioDictationRecorder();
     try {
       await recorder.start();
@@ -630,7 +698,7 @@ export function ProAiView() {
       setErrorBanner(
         err instanceof Error
           ? err.message
-          : 'Não foi possível aceder ao microfone.'
+          : 'Não foi possível aceder ao microfone. Pode continuar a escrever em modo de texto.'
       );
     }
   };
@@ -807,7 +875,7 @@ export function ProAiView() {
                 <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-[#D4AF37]/40 bg-[#071327]">
                   {!emblemError ? (
                     <img
-                      src="/src/assets/images/pro_ai_emblem_1796675019903.jpg"
+                      src={proAiEmblemImg}
                       alt="Emblema PRO AI"
                       referrerPolicy="no-referrer"
                       onError={() => setEmblemError(true)}
@@ -937,6 +1005,25 @@ export function ProAiView() {
                     </p>
                   </div>
                 ))}
+              </div>
+            )}
+            {backendStatus && !backendStatus.configured && (
+              <div
+                role="status"
+                className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-400/40 bg-amber-950/60 px-4 py-3 text-xs leading-relaxed text-amber-100"
+              >
+                <AlertCircle
+                  className="mt-0.5 h-4 w-4 shrink-0 text-amber-300"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="font-semibold text-amber-200">
+                    Chave da API não configurada
+                  </p>
+                  <p className="mt-0.5 text-amber-100/90">
+                    {API_KEY_MISSING_MESSAGE}
+                  </p>
+                </div>
               </div>
             )}
           </div>

@@ -1,3 +1,7 @@
+import pilar1Img from '../../assets/images/pilar_1_comecar_vender_1796679355581.jpg';
+import pilar2Img from '../../assets/images/pilar_2_primeira_venda_1796679357115.jpg';
+import pilar3Img from '../../assets/images/pilar_3_multiplicar_vendas_1796679355925.jpg';
+import pilar4Img from '../../assets/images/pilar_4_conversao_profissional_1796679357134.jpg';
 import { PILLAR_1_MODULES } from './pillar1';
 import { PILLAR_2_MODULES } from './pillar2';
 import { PILLAR_3_MODULES } from './pillar3';
@@ -18,7 +22,7 @@ export const ACADEMY_PILLARS: AcademyPillar[] = [
     objective: 'Ensinar quem está a começar do zero.',
     summary:
       'Construa bases sólidas desde os conceitos essenciais: mentalidade comercial ética, mente do comprador, público certo, oferta e primeira abordagem.',
-    imagePath: '/src/assets/images/pilar_1_comecar_vender_1796679355581.jpg',
+    imagePath: pilar1Img,
     imageAlt:
       'Profissional a abrir caderno executivo azul-escuro com caneta dourada sobre mesa branca',
     modules: PILLAR_1_MODULES,
@@ -31,7 +35,7 @@ export const ACADEMY_PILLARS: AcademyPillar[] = [
     objective: 'Ajudar quem tenta vender, mas não consegue resultados.',
     summary:
       'Diagnostique erros ocultos, atraia interessados reais, responda objeções com calma, transmita confiança e conduza conversas até ao fecho.',
-    imagePath: '/src/assets/images/pilar_2_primeira_venda_1796679357115.jpg',
+    imagePath: pilar2Img,
     imageAlt:
       'Conversa consultiva profissional entre vendedor e cliente à volta de mesa moderna com detalhes dourados',
     modules: PILLAR_2_MODULES,
@@ -44,7 +48,7 @@ export const ACADEMY_PILLARS: AcademyPillar[] = [
     objective: 'Ajudar quem já vende a aumentar os resultados.',
     summary:
       'Analise indicadores reais, encontre oportunidades imediatas, aumente conversão, eleve o valor de cada venda e organize o processo comercial.',
-    imagePath: '/src/assets/images/pilar_3_multiplicar_vendas_1796679355925.jpg',
+    imagePath: pilar3Img,
     imageAlt:
       'Blocos geométricos dourados em crescimento ascendente sobre base azul-escuro',
     modules: PILLAR_3_MODULES,
@@ -57,8 +61,7 @@ export const ACADEMY_PILLARS: AcademyPillar[] = [
     objective: 'Ensinar a construir um processo de vendas organizado e eficiente.',
     summary:
       'Domine ofertas convincentes, persuasão ética, escrita comercial, páginas que convertem, chamadas para ação, experiência do comprador e otimização.',
-    imagePath:
-      '/src/assets/images/pilar_4_conversao_profissional_1796679357134.jpg',
+    imagePath: pilar4Img,
     imageAlt:
       'Portátil azul-escuro com estrutura de página de vendas ao lado de manual dourado',
     modules: PILLAR_4_MODULES,

@@ -4,17 +4,34 @@
  */
 
 import { onAuthStateChanged } from 'firebase/auth';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AcademyView } from './components/AcademyView';
-import { ArchitectureView } from './components/ArchitectureView';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AuthChoiceView } from './components/AuthChoiceView';
 import { ForgotPasswordView } from './components/ForgotPasswordView';
 import { LoginView } from './components/LoginView';
-import { ProAiView } from './components/ProAiView';
 import { RegisterView } from './components/RegisterView';
-import { StudentDashboardView } from './components/StudentDashboardView';
 import { TopNav } from './components/TopNav';
 import { WelcomeView } from './components/WelcomeView';
+
+const AcademyView = lazy(() =>
+  import('./components/AcademyView').then((mod) => ({
+    default: mod.AcademyView,
+  }))
+);
+const ArchitectureView = lazy(() =>
+  import('./components/ArchitectureView').then((mod) => ({
+    default: mod.ArchitectureView,
+  }))
+);
+const ProAiView = lazy(() =>
+  import('./components/ProAiView').then((mod) => ({
+    default: mod.ProAiView,
+  }))
+);
+const StudentDashboardView = lazy(() =>
+  import('./components/StudentDashboardView').then((mod) => ({
+    default: mod.StudentDashboardView,
+  }))
+);
 import {
   createEmptyAcademyProgress,
   StudentAcademyProgress,
@@ -51,6 +68,11 @@ export default function App() {
   currentScreenRef.current = currentScreen;
 
   useEffect(() => {
+    if (!auth) {
+      setAuthReady(true);
+      return;
+    }
+
     let active = true;
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (!active) return;
@@ -273,37 +295,45 @@ export default function App() {
           <ForgotPasswordView onNavigate={navigateTo} />
         )}
 
-        {currentScreen === 'dashboard' && authSession && (
-          <StudentDashboardView
-            student={authSession.student}
-            isFirebaseGoogle={authSession.provider === 'firebase_google'}
-            academyProgress={academyProgress}
-            onNavigate={navigateTo}
-            onProfileUpdated={(updatedStudent) =>
-              setAuthSession((prev) =>
-                prev ? { ...prev, student: updatedStudent } : prev
-              )
-            }
-            onSignOut={handleSignOut}
-          />
-        )}
+        <Suspense
+          fallback={
+            <div className="flex min-h-[60vh] items-center justify-center bg-[#071327] text-sm font-medium text-slate-300">
+              A carregar secção...
+            </div>
+          }
+        >
+          {currentScreen === 'dashboard' && authSession && (
+            <StudentDashboardView
+              student={authSession.student}
+              isFirebaseGoogle={authSession.provider === 'firebase_google'}
+              academyProgress={academyProgress}
+              onNavigate={navigateTo}
+              onProfileUpdated={(updatedStudent) =>
+                setAuthSession((prev) =>
+                  prev ? { ...prev, student: updatedStudent } : prev
+                )
+              }
+              onSignOut={handleSignOut}
+            />
+          )}
 
-        {currentScreen === 'academy' && (
-          <AcademyView
-            progress={academyProgress}
-            isAuthenticated={Boolean(authSession)}
-            isLoadingProgress={isLoadingAcademy}
-            saveError={academySaveError}
-            onUpdateProgress={handleUpdateAcademyProgress}
-            onNavigate={navigateTo}
-          />
-        )}
+          {currentScreen === 'academy' && (
+            <AcademyView
+              progress={academyProgress}
+              isAuthenticated={Boolean(authSession)}
+              isLoadingProgress={isLoadingAcademy}
+              saveError={academySaveError}
+              onUpdateProgress={handleUpdateAcademyProgress}
+              onNavigate={navigateTo}
+            />
+          )}
 
-        {currentScreen === 'pro-ai' && <ProAiView />}
+          {currentScreen === 'pro-ai' && <ProAiView />}
 
-        {currentScreen === 'architecture' && (
-          <ArchitectureView onNavigate={navigateTo} />
-        )}
+          {currentScreen === 'architecture' && (
+            <ArchitectureView onNavigate={navigateTo} />
+          )}
+        </Suspense>
       </main>
 
       {currentScreen !== 'pro-ai' && (

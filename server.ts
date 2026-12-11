@@ -18,9 +18,15 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY?.trim() ?? '';
-const hasGeminiKey =
-  GEMINI_API_KEY.length > 0 && GEMINI_API_KEY !== 'MY_GEMINI_API_KEY';
+const rawGeminiKey = (
+  process.env.GEMINI_API_KEY ||
+  process.env.GOOGLE_API_KEY ||
+  process.env.API_KEY ||
+  ''
+).trim();
+const GEMINI_API_KEY =
+  rawGeminiKey && rawGeminiKey !== 'MY_GEMINI_API_KEY' ? rawGeminiKey : '';
+const hasGeminiKey = GEMINI_API_KEY.length > 0;
 
 const ai = hasGeminiKey
   ? new GoogleGenAI({
@@ -922,8 +928,9 @@ async function startServer() {
   app.post('/api/pro-ai/chat', async (req: Request, res: Response) => {
     if (!ai) {
       res.status(503).json({
+        code: 'API_KEY_NOT_CONFIGURED',
         error:
-          'A chave da API Gemini (GEMINI_API_KEY) não está configurada no servidor.',
+          'Chave da API não configurada. Defina GEMINI_API_KEY nas variáveis de ambiente do servidor.',
       });
       return;
     }
@@ -987,8 +994,9 @@ async function startServer() {
   app.post('/api/pro-ai/tts', async (req: Request, res: Response) => {
     if (!ttsAi) {
       res.status(503).json({
+        code: 'API_KEY_NOT_CONFIGURED',
         error:
-          'A chave da API Gemini (GEMINI_API_KEY) não está configurada no servidor.',
+          'Chave da API não configurada. Defina GEMINI_API_KEY nas variáveis de ambiente do servidor.',
       });
       return;
     }
@@ -1119,8 +1127,9 @@ async function startServer() {
   app.post('/api/pro-ai/transcribe', async (req: Request, res: Response) => {
     if (!ai) {
       res.status(503).json({
+        code: 'API_KEY_NOT_CONFIGURED',
         error:
-          'A chave da API Gemini (GEMINI_API_KEY) não está configurada no servidor.',
+          'Chave da API não configurada. Defina GEMINI_API_KEY nas variáveis de ambiente do servidor.',
       });
       return;
     }
@@ -1194,7 +1203,7 @@ async function startServer() {
         JSON.stringify({
           type: 'error',
           message:
-            'A chave da API Gemini (GEMINI_API_KEY) não está configurada no servidor.',
+            'Chave da API não configurada. Defina GEMINI_API_KEY no servidor para ativar a conversa por voz.',
         })
       );
       clientWs.close();
@@ -1339,13 +1348,15 @@ async function startServer() {
 
   const distDir = path.resolve(__dirname, 'dist');
   const distIndexPath = path.join(distDir, 'index.html');
-  const hasDistBuild = existsSync(distIndexPath);
+  let hasDistBuild = existsSync(distIndexPath);
   const isDevMode =
     process.env.NODE_ENV === 'development' &&
     process.env.npm_lifecycle_event !== 'start' &&
     !(process.env.K_SERVICE ?? '').startsWith('ais-pre-');
 
-  if (isDevMode || (!hasDistBuild && process.env.NODE_ENV !== 'production')) {
+  let autoBuildErrorMessage: string | null = null;
+
+  if (isDevMode) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -1353,16 +1364,41 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(distDir));
+    if (!hasDistBuild) {
+      try {
+        console.log('dist/index.html ausente. A gerar build de produção automaticamente...');
+        const { build } = await import('vite');
+        await build();
+        hasDistBuild = existsSync(distIndexPath);
+      } catch (err) {
+        autoBuildErrorMessage =
+          err instanceof Error ? err.message : 'Erro desconhecido ao compilar o frontend.';
+        console.error('Falha no build automático de produção:', err);
+      }
+    }
+
+    if (hasDistBuild) {
+      app.use(express.static(distDir));
+    }
+
     app.get('*', (req: Request, res: Response) => {
       if (req.path.startsWith('/api/')) {
         res.status(404).json({ error: 'Rota de API não encontrada.' });
         return;
       }
       if (!hasDistBuild) {
-        res
-          .status(503)
-          .send('Aplicação em preparação. Execute o build de produção.');
+        res.status(503).type('html').send(`<!doctype html>
+<html lang="pt">
+  <head><meta charset="utf-8"><title>PRO NA VENDA — Erro de preparação</title></head>
+  <body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#071327;color:#fff;font-family:system-ui,sans-serif;padding:24px;">
+    <div style="max-width:520px;width:100%;background:#0B1D3A;border:1px solid rgba(212,175,55,0.45);border-radius:16px;padding:28px;">
+      <p style="margin:0 0 8px;font-size:12px;font-weight:700;color:#F3D56B;">PRO NA VENDA</p>
+      <h1 style="margin:0 0 12px;font-size:20px;">Não foi possível carregar a aplicação publicada</h1>
+      <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#cbd5e1;">O pacote de produção (pasta dist) não foi encontrado e não pôde ser gerado automaticamente.</p>
+      ${autoBuildErrorMessage ? `<p style="margin:0;font-size:12px;color:#fca5a5;">Detalhe: ${autoBuildErrorMessage}</p>` : ''}
+    </div>
+  </body>
+</html>`);
         return;
       }
       res.sendFile(distIndexPath);
@@ -1372,6 +1408,18 @@ async function startServer() {
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`PRO NA VENDA server listening on http://0.0.0.0:${PORT}`);
   });
+
+  const shutdown = (signal: string) => {
+    console.log(`Recebido ${signal}; a encerrar servidor PRO NA VENDA...`);
+    wss.close();
+    server.close(() => {
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 }
 
 startServer().catch((err) => {

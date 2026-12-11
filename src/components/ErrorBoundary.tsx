@@ -11,8 +11,9 @@ interface ErrorBoundaryState {
 }
 
 function formatBoundaryMessage(error: Error): string {
+  const rawMessage = error?.message ?? '';
   try {
-    const parsed = JSON.parse(error.message) as {
+    const parsed = JSON.parse(rawMessage) as {
       error?: string;
       operationType?: string;
       path?: string | null;
@@ -27,8 +28,17 @@ function formatBoundaryMessage(error: Error): string {
     // Not a JSON-serialized FirestoreErrorInfo payload
   }
 
+  const lower = rawMessage.toLowerCase();
+  if (
+    lower.includes('dynamically imported module') ||
+    lower.includes('loading chunk') ||
+    lower.includes('importing a module script failed')
+  ) {
+    return 'Não foi possível carregar parte dos ficheiros da página (possível atualização recente ou falha de rede). Toque em "Recarregar aplicação" para continuar.';
+  }
+
   return (
-    error.message ||
+    rawMessage ||
     'Ocorreu um erro inesperado ao apresentar esta secção do PRO NA VENDA.'
   );
 }

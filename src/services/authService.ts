@@ -135,6 +135,16 @@ export async function submitLoginRequest(
       }),
     });
 
+    const contentType = response.headers.get('content-type') ?? '';
+    if (!contentType.toLowerCase().includes('application/json')) {
+      return {
+        status: 'service_not_configured',
+        title: 'Servidor de contas por e-mail indisponível aqui',
+        message:
+          'Este alojamento estático (ex.: GitHub Pages) não possui o servidor Node para contas por e-mail. Utilize o botão "Entrar com Google" acima ou publique no Cloud Run.',
+      };
+    }
+
     const data = (await response.json().catch(() => ({}))) as {
       token?: string;
       student?: StudentProfile;
@@ -168,7 +178,7 @@ export async function submitLoginRequest(
       status: 'error',
       title: 'Erro de ligação ao servidor',
       message:
-        'Não foi possível contactar o servidor de autenticação. Tente novamente dentro de instantes.',
+        'Não foi possível contactar o servidor de autenticação. Pode entrar com a sua conta Google acima ou tentar novamente.',
     };
   }
 }
@@ -194,6 +204,16 @@ export async function submitRegisterRequest(
         acceptedTerms: values.acceptedTerms,
       }),
     });
+
+    const contentType = response.headers.get('content-type') ?? '';
+    if (!contentType.toLowerCase().includes('application/json')) {
+      return {
+        status: 'service_not_configured',
+        title: 'Servidor de registo por e-mail indisponível aqui',
+        message:
+          'Este alojamento estático (ex.: GitHub Pages) não possui o servidor Node para registo por e-mail. Utilize o botão "Registar e entrar com Google" acima ou publique no Cloud Run.',
+      };
+    }
 
     const data = (await response.json().catch(() => ({}))) as {
       token?: string;
@@ -232,7 +252,7 @@ export async function submitRegisterRequest(
       status: 'error',
       title: 'Erro de ligação ao servidor',
       message:
-        'Não foi possível contactar o servidor para concluir o registo. Tente novamente.',
+        'Não foi possível contactar o servidor para concluir o registo. Pode utilizar a opção "Registar e entrar com Google" acima.',
     };
   }
 }

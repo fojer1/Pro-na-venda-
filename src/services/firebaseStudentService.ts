@@ -19,8 +19,10 @@ import { findCountryByIso } from '../data/countries';
 import {
   auth,
   db,
+  firebaseInitError,
   googleProvider,
   handleFirestoreError,
+  isFirebaseReady,
   OperationType,
 } from '../firebase';
 import {
@@ -98,11 +100,22 @@ function mapDocToStudentProfile(data: FirestoreStudentPrivateDoc): StudentProfil
   };
 }
 
+function requireFirestore() {
+  if (!db) {
+    throw new Error(
+      firebaseInitError ||
+        'Serviço Cloud Firestore indisponível neste navegador.'
+    );
+  }
+  return db;
+}
+
 export async function ensureFirebaseStudentProfile(
   user: User
 ): Promise<StudentProfile> {
+  const firestore = requireFirestore();
   const path = `users/${user.uid}/private/info`;
-  const profileRef = doc(db, 'users', user.uid, 'private', 'info');
+  const profileRef = doc(firestore, 'users', user.uid, 'private', 'info');
 
   let snapshot;
   try {
@@ -160,8 +173,9 @@ export async function updateFirebaseStudentProfile(
     phoneNumber: string;
   }
 ): Promise<StudentProfile> {
+  const firestore = requireFirestore();
   const path = `users/${uid}/private/info`;
-  const profileRef = doc(db, 'users', uid, 'private', 'info');
+  const profileRef = doc(firestore, 'users', uid, 'private', 'info');
   const country = findCountryByIso(updates.countryIso);
 
   const safeFullName = updates.fullName.trim().slice(0, 120);
@@ -276,8 +290,9 @@ function serializeAcademyProgressPayload(progress: StudentAcademyProgress) {
 export async function fetchFirebaseAcademyProgress(
   uid: string
 ): Promise<StudentAcademyProgress> {
+  const firestore = requireFirestore();
   const path = `academyProgress/${uid}`;
-  const progressRef = doc(db, 'academyProgress', uid);
+  const progressRef = doc(firestore, 'academyProgress', uid);
 
   let snapshot;
   try {
@@ -325,12 +340,13 @@ export async function saveFirebaseAcademyProgress(
   uid: string,
   progress: StudentAcademyProgress
 ): Promise<StudentAcademyProgress> {
+  const firestore = requireFirestore();
   const path = `academyProgress/${uid}`;
-  const progressRef = doc(db, 'academyProgress', uid);
+  const progressRef = doc(firestore, 'academyProgress', uid);
   const payload = serializeAcademyProgressPayload(progress);
 
   try {
-    await runTransaction(db, async (tx) => {
+    await runTransaction(firestore, async (tx) => {
       const existing = await tx.get(progressRef);
       if (!existing.exists()) {
         tx.set(progressRef, {
@@ -417,6 +433,16 @@ function mapFirebaseAuthError(error: unknown): {
 }
 
 export async function signInWithGoogleAccount(): Promise<ServiceOperationResult> {
+  if (!isFirebaseReady || !auth || !googleProvider) {
+    return {
+      status: 'service_not_configured',
+      title: 'Autenticação Google indisponível',
+      message:
+        firebaseInitError ||
+        'O serviço de autenticação Google não pôde ser iniciado neste navegador.',
+    };
+  }
+
   try {
     const credential = await signInWithPopup(auth, googleProvider);
     const user = credential.user;
@@ -459,5 +485,6 @@ export async function signInWithGoogleAccount(): Promise<ServiceOperationResult>
 }
 
 export async function signOutFirebaseAccount(): Promise<void> {
+  if (!auth) return;
   await signOut(auth);
 }

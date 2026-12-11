@@ -53,12 +53,91 @@ function downsampleTo16k(
   return pcm;
 }
 
+export function isAudioContextSupported(): boolean {
+  if (typeof window === 'undefined') return false;
+  return Boolean(
+    window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext
+  );
+}
+
+export function isLiveVoiceSupported(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return false;
+  }
+  return Boolean(
+    window.isSecureContext &&
+      navigator.mediaDevices &&
+      typeof navigator.mediaDevices.getUserMedia === 'function' &&
+      isAudioContextSupported() &&
+      typeof WebSocket !== 'undefined'
+  );
+}
+
+export function isAudioDictationSupported(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return false;
+  }
+  return Boolean(
+    window.isSecureContext &&
+      navigator.mediaDevices &&
+      typeof navigator.mediaDevices.getUserMedia === 'function' &&
+      typeof MediaRecorder !== 'undefined'
+  );
+}
+
+export function formatMicrophoneErrorMessage(error: unknown): string {
+  if (typeof window !== 'undefined' && !window.isSecureContext) {
+    return 'O microfone exige uma ligação segura (HTTPS). O modo de texto continua disponível normalmente.';
+  }
+
+  const name =
+    error instanceof DOMException
+      ? error.name
+      : error instanceof Error
+        ? error.name
+        : '';
+
+  if (
+    name === 'NotAllowedError' ||
+    name === 'PermissionDeniedError' ||
+    name === 'SecurityError'
+  ) {
+    return 'Permissão do microfone negada ou bloqueada pelo navegador. Pode continuar a usar o PRO AI normalmente em modo de texto.';
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    return 'Nenhum microfone foi encontrado neste dispositivo. O modo de texto continua disponível normalmente.';
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError') {
+    return 'O microfone está a ser utilizado por outra aplicação. Feche-a ou continue a conversar em modo de texto.';
+  }
+  if (name === 'OverconstrainedError') {
+    return 'As definições de áudio deste dispositivo não são compatíveis. Continue em modo de texto.';
+  }
+
+  if (error instanceof Error && error.message.trim()) {
+    return `${error.message} O modo de texto continua disponível.`;
+  }
+
+  return 'Não foi possível aceder ao microfone neste navegador. Pode continuar a usar o PRO AI em modo de texto.';
+}
+
 function createAudioContext(sampleRate: number): AudioContext {
   const AudioCtx =
     window.AudioContext ||
-    (window as unknown as { webkitAudioContext: typeof AudioContext })
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
       .webkitAudioContext;
-  return new AudioCtx({ sampleRate });
+  if (!AudioCtx) {
+    throw new Error(
+      'Este navegador não suporta reprodução/captura de áudio em tempo real.'
+    );
+  }
+  try {
+    return new AudioCtx({ sampleRate });
+  } catch {
+    return new AudioCtx();
+  }
 }
 
 /**
@@ -192,13 +271,15 @@ export class LiveVoiceClient {
     this.callbacks.onStateChange('connecting');
 
     if (
+      typeof navigator === 'undefined' ||
       !navigator.mediaDevices ||
-      typeof navigator.mediaDevices.getUserMedia !== 'function'
+      typeof navigator.mediaDevices.getUserMedia !== 'function' ||
+      !isAudioContextSupported() ||
+      (typeof window !== 'undefined' && !window.isSecureContext)
     ) {
+      const msg = formatMicrophoneErrorMessage(null);
       this.callbacks.onStateChange('error');
-      throw new Error(
-        'O seu navegador não suporta acesso ao microfone neste contexto.'
-      );
+      throw new Error(msg);
     }
 
     try {
@@ -211,11 +292,9 @@ export class LiveVoiceClient {
           autoGainControl: true,
         },
       });
-    } catch {
+    } catch (err) {
       this.callbacks.onStateChange('error');
-      throw new Error(
-        'Não foi possível aceder ao microfone. Verifique as permissões do navegador.'
-      );
+      throw new Error(formatMicrophoneErrorMessage(err));
     }
 
     const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -391,17 +470,19 @@ export class AudioDictationRecorder {
   private mimeType = 'audio/webm';
 
   async start(): Promise<void> {
-    if (
-      !navigator.mediaDevices ||
-      typeof navigator.mediaDevices.getUserMedia !== 'function' ||
-      typeof MediaRecorder === 'undefined'
-    ) {
+    if (!isAudioDictationSupported()) {
       throw new Error(
-        'A gravação de áudio não é suportada neste navegador.'
+        typeof window !== 'undefined' && !window.isSecureContext
+          ? 'A gravação de áudio exige uma ligação HTTPS segura. Continue a escrever no campo de texto.'
+          : 'A gravação de áudio não é suportada neste navegador. Pode continuar a escrever no modo de texto.'
       );
     }
 
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err) {
+      throw new Error(formatMicrophoneErrorMessage(err));
+    }
     const preferredTypes = [
       'audio/webm;codecs=opus',
       'audio/webm',

@@ -1,6 +1,8 @@
 import { ArrowRight, BookOpen, MessageSquare, ShieldCheck } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useState } from 'react';
+import heroProNaVendaImg from '../assets/images/hero_pro_na_venda_1796675020070.jpg';
+import pillarsSalesMasteryImg from '../assets/images/pillars_sales_mastery_1796675020738.jpg';
 import { AppScreen } from '../types/app';
 
 interface WelcomeViewProps {
@@ -112,7 +114,7 @@ export function WelcomeView({ onStartNow, onNavigate }: WelcomeViewProps) {
               <div className="relative h-full min-h-[280px] overflow-hidden rounded-2xl border border-white/15 bg-[#0B1D3A] shadow-2xl shadow-black/40 sm:min-h-[380px]">
                 {!heroImageError ? (
                   <img
-                    src="/src/assets/images/hero_pro_na_venda_1796675020070.jpg"
+                    src={heroProNaVendaImg}
                     alt="Sala executiva de formação comercial PRO NA VENDA em azul-escuro e dourado"
                     referrerPolicy="no-referrer"
                     onError={() => setHeroImageError(true)}
@@ -158,7 +160,7 @@ export function WelcomeView({ onStartNow, onNavigate }: WelcomeViewProps) {
               <div className="overflow-hidden rounded-2xl border border-slate-200 bg-[#0B1D3A]">
                 {!pillarsImageError ? (
                   <img
-                    src="/src/assets/images/pillars_sales_mastery_1796675020738.jpg"
+                    src={pillarsSalesMasteryImg}
                     alt="Compasso dourado e caderno executivo em azul-escuro simbolizando precisão em vendas"
                     referrerPolicy="no-referrer"
                     onError={() => setPillarsImageError(true)}

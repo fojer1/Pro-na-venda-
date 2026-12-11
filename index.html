@@ -24,6 +24,65 @@
   </head>
   <body class="bg-[#071327] text-slate-900 antialiased selection:bg-[#D4AF37]/30 selection:text-white">
     <div id="root"></div>
+    <noscript>
+      <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#071327;padding:16px;font-family:system-ui,sans-serif;color:#ffffff;">
+        <div style="max-width:520px;background:#0B1D3A;border:1px solid rgba(212,175,55,0.45);border-radius:16px;padding:28px;">
+          <h1 style="margin:0 0 10px;font-size:20px;color:#F3D56B;">JavaScript necessário</h1>
+          <p style="margin:0;font-size:14px;line-height:1.5;color:#cbd5e1;">
+            Ative o JavaScript no seu navegador para abrir o aplicativo PRO NA VENDA.
+          </p>
+        </div>
+      </div>
+    </noscript>
+    <script>
+      (function () {
+        function showPreMountError(message) {
+          if (window.__PRO_NA_VENDA_MOUNTED__) return;
+          var root = document.getElementById('root');
+          if (!root) return;
+          root.innerHTML = '';
+          var wrap = document.createElement('div');
+          wrap.style.cssText = 'min-height:100vh;display:flex;align-items:center;justify-content:center;background:#071327;padding:16px;font-family:system-ui,-apple-system,sans-serif;color:#ffffff;';
+          var box = document.createElement('div');
+          box.style.cssText = 'max-width:520px;width:100%;background:#0B1D3A;border:1px solid rgba(212,175,55,0.45);border-radius:16px;padding:28px;box-shadow:0 20px 50px rgba(0,0,0,0.45);';
+          var h1 = document.createElement('h1');
+          h1.textContent = 'Erro ao abrir o PRO NA VENDA';
+          h1.style.cssText = 'margin:0 0 10px;font-size:20px;font-weight:700;color:#F3D56B;';
+          var p = document.createElement('p');
+          p.textContent = message || 'Ocorreu uma falha ao carregar os ficheiros da aplicação.';
+          p.style.cssText = 'margin:0 0 20px;font-size:14px;line-height:1.55;color:#cbd5e1;';
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = 'Tentar novamente';
+          btn.style.cssText = 'background:#D4AF37;color:#071327;border:none;border-radius:10px;padding:12px 20px;font-size:14px;font-weight:700;cursor:pointer;';
+          btn.onclick = function () { window.location.reload(); };
+          box.appendChild(h1);
+          box.appendChild(p);
+          box.appendChild(btn);
+          wrap.appendChild(box);
+          root.appendChild(wrap);
+        }
+
+        window.addEventListener('error', function (event) {
+          var target = event && event.target;
+          if (target && target.tagName === 'SCRIPT') {
+            showPreMountError('Não foi possível carregar os módulos da aplicação. Verifique a ligação ou os caminhos de publicação.');
+            return;
+          }
+          if (!window.__PRO_NA_VENDA_MOUNTED__) {
+            showPreMountError(event && event.message ? 'Erro ao iniciar: ' + event.message : 'Erro inesperado ao iniciar o aplicativo.');
+          }
+        }, true);
+
+        window.addEventListener('unhandledrejection', function (event) {
+          if (!window.__PRO_NA_VENDA_MOUNTED__) {
+            var reason = event && event.reason;
+            var msg = reason && reason.message ? reason.message : String(reason || '');
+            showPreMountError(msg ? 'Falha ao carregar: ' + msg : 'Falha inesperada ao carregar o aplicativo.');
+          }
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
